@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CategoryType {
+  EXPENSE
+  INCOME
+}
+
+enum TransactionSource {
+  manual
+  csv
+  ocr
+  recurring
+}
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  password String
+  name String?
+  currency String @default("INR")
+  createdAt DateTime @default(now())
+  transactions Transaction[]
+  categories Category[]
+  budgets Budget[]
+  recurringRules RecurringRule[]
+}
+
+model Category {
+  id String @id @default(cuid())
+  name String
+  type CategoryType
+  icon String?
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets Budget[]
+  recurringRules RecurringRule[]
+  @@unique([userId, name, type])
+}
+
+model Transaction {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount Decimal @db.Decimal(14, 2)
+  currency String
+  amountBase Decimal @db.Decimal(14, 2)
+  description String?
+  categoryId String?
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  date DateTime
+  source TransactionSource @default(manual)
+  recurringId String?
+  createdAt DateTime @default(now())
+  @@index([userId, date])
+}
+
+model Budget {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String?
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  period String @default("monthly")
+  amount Decimal @db.Decimal(14, 2)
+  currency String
+  startOn DateTime
+  createdAt DateTime @default(now())
+}
+
+model RecurringRule {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pattern String
+  amount Decimal @db.Decimal(14, 2)
+  currency String
+  categoryId String?
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  description String?
+  nextRun DateTime
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+}

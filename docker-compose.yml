@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: expenses
+    ports: ["5432:5432"]
+    volumes: ["expense_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  api:
+    build: ./apps/api
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/expenses
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
+      PORT: 3001
+      CORS_ORIGIN: http://localhost:5173
+    ports: ["3001:3001"]
+    depends_on:
+      db: {condition: service_healthy}
+  web:
+    build: ./apps/web
+    environment:
+      VITE_API_URL: http://localhost:3001
+    ports: ["5173:5173"]
+    depends_on: [api]
+volumes:
+  expense_data:
